@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product launch</title>
+<meta name="description" content="Campaign launch page.">
+
+<!--
+  HOW TO FILL THIS PAGE
+
+  Edit mode: open this page with ?edit on the end of the address (or press Shift+E).
+    - Click any text to rewrite it.
+    - Drop an image or film onto a slot, or use its Replace button.
+    - Pick the accent, background and text colours in the bar at the bottom.
+    - Connect the project folder once (Chrome or Edge) and every change is written
+      to campaign/content.js and the campaign/ folder. Other browsers keep a draft
+      and offer content.js as a download.
+
+  By hand: drop files into campaign/ with these names
+  (jpg, png or webp for stills; mp4, webm or mov for the film):
+       key-visual   16:9  4K     hero still, shown when there is no film
+       film         16:9  5 s    silent hero loop
+       social        9:16 2K     story section
+       banner-wide   4:1  2K     full-width strip
+       banner-tall   1:4  2K     reasons section
+       square        1:1  2K     launch section
+  A slot with no file shows a labelled placeholder instead.
+
+  campaign/content.js, once it exists, overrides the placeholder text below.
+-->
+
+<style>
+  /* Layout idea: a neutral grey sheet ruled with black hairlines; the campaign
+     imagery is the only colour, the product name is the only giant thing. */
+  @font-face {
+    font-family: "Overused Grotesk";
+    src: url("fonts/OverusedGrotesk-VF.woff2") format("woff2"),
+         url("fonts/OverusedGrotesk-VF.woff") format("woff");
+    font-weight: 300 900;
+    font-display: swap;
+  }
+
+  :root {
+    --ground: #f2f2f0;
+    --ink: #0c0c0c;
+    --accent: #0b3bff;
+    --on-accent: #ffffff;
+    /* Derived, so a new ground or ink colour carries through */
+    --mute: color-mix(in srgb, var(--ink) 62%, var(--ground));
+    --unlit: color-mix(in srgb, var(--ink) 28%, var(--ground));
+    --slot: color-mix(in srgb, var(--ink) 10%, var(--ground));
+
+    --font: "Overused Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --edge: 20px;
+    --gap: 20px;
+    --cell: 44px;
+    --ease: cubic-bezier(.16, 1, .3, 1);
+    color-scheme: light;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scrollbar-color: var(--ink) var(--ground); }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: 17px;
+    line-height: 1.35;
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection { background: var(--accent); color: var(--on-accent); }
+  h1, h2, h3, p, dl, dd, figure { margin: 0; }
+  h1, h2, h3 { font-weight: 700; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  img, video { display: block; max-width: 100%; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [id] { scroll-margin-top: calc(var(--edge) + var(--cell) + 20px); }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+  .skip {
+    position: fixed; left: var(--edge); top: var(--edge); z-index: 60;
+    padding: 12px 16px; background: var(--ink); color: var(--ground);
+    transform: translateY(-200%);
+  }
+  .skip:focus { transform: none; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gap);
+    padding: 0 var(--edge);
+  }
+
+  /* ---- Cells: the one control style on the page ------------------------ */
+  .cell {
+    display: inline-flex; align-items: center; gap: 10px;
+    height: var(--cell); padding: 0 16px;
+    background: var(--ground); color: var(--ink);
+    border: 1px solid var(--ink);
+    font-size: 15px; font-weight: 500; line-height: 1; white-space: nowrap;
+    transition: background-color .18s, color .18s, transform .12s;
+  }
+  a.cell:hover, button.cell:hover, label.cell:hover { background: var(--ink); color: var(--ground); }
+  a.cell:active, button.cell:active { transform: translateY(1px); }
+  .cell + .cell { margin-left: -1px; }
+  .cell--ink { background: var(--ink); color: var(--ground); font-weight: 700; }
+  a.cell--ink:hover, button.cell--ink:hover { background: var(--ground); color: var(--ink); }
+  .cell--accent { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .cell svg { width: 14px; height: 14px; flex: none; }
+  .cell .arrow { transition: transform .25s var(--ease); }
+  a.cell:hover .arrow { transform: translateX(4px); }
+
+  /* ---- Header ----------------------------------------------------------- */
+  .top {
+    position: fixed; z-index: 50; top: var(--edge); left: var(--edge); right: var(--edge);
+    display: flex; justify-content: space-between; gap: var(--gap);
+    pointer-events: none;
+  }
+  .top > * { display: flex; pointer-events: auto; }
+
+  /* ---- Media slots ------------------------------------------------------ */
+  .slot {
+    position: relative; overflow: hidden;
+    aspect-ratio: var(--ratio);
+    background: var(--slot-bg, var(--slot)); color: var(--slot-fg, var(--ink));
+    container-type: inline-size;
+  }
+  .slot > img, .slot > video {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  }
+  .slot > video { opacity: 0; transition: opacity .4s; }
+  .slot.has-film > video { opacity: 1; }
+  .slot--accent { --slot-bg: var(--accent); --slot-fg: var(--on-accent); }
+  .slot--ink { --slot-bg: var(--ink); --slot-fg: var(--ground); }
+
+  /* Placeholder shown until the asset file exists */
+  .ph {
+    position: absolute; inset: 0; padding: 16px;
+    display: flex; flex-direction: column; gap: 2px;
+    font-size: 14px; line-height: 1.25; overflow-wrap: anywhere;
+  }
+  .ph span:first-child { font-weight: 700; }
+  .ph b {
+    order: 1; margin-top: auto;
+    font-size: var(--ph, 30cqw); font-weight: 800; line-height: .76; letter-spacing: -0.04em;
+    margin-left: -0.04em; white-space: nowrap;
+  }
+  .slot.has-media .ph { display: none; }
+
+  /* ---- Hero ------------------------------------------------------------- */
+  .film {
+    --ratio: auto;
+    height: min(calc(100svh - var(--band, 210px)), 110vw);
+    min-height: 240px;
+  }
+  .film .ph { padding-top: calc(var(--edge) + var(--cell) + 20px); padding-inline: var(--edge); }
+  .film > img, .film > video { animation: settle 1.4s var(--ease) both; }
+  .film-toggle { position: absolute; right: var(--edge); bottom: var(--edge); z-index: 2; display: none; }
+  .film.has-film .film-toggle { display: inline-flex; }
+  .film-toggle[aria-pressed="false"] .i-play, .film-toggle[aria-pressed="true"] .i-pause { display: none; }
+
+  .band { padding: 14px var(--edge) 10px; overflow: hidden; }
+  .name {
+    font-size: clamp(56px, 13vw, 210px);
+    font-weight: 800; line-height: .84; letter-spacing: -0.04em;
+    margin-left: -0.035em;
+    text-wrap: nowrap;
+  }
+  .name > span { display: inline-block; white-space: pre; animation: rise 1s var(--ease) .15s both; }
+
+  .lede {
+    margin: 0 var(--edge); padding: 20px 0 0;
+    border-top: 1px solid var(--ink);
+    display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gap); row-gap: 24px;
+    align-items: start;
+  }
+  .lede .promise {
+    grid-column: 1 / span 6;
+    font-size: clamp(22px, 2.3vw, 34px); font-weight: 500; line-height: 1.12; letter-spacing: -0.02em;
+    max-width: 24ch;
+  }
+  .facts { display: contents; }
+  .fact { grid-column: span 2; }
+  .fact dt { font-size: 14px; color: var(--mute); }
+  .fact dd { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
+  .lede .cell { grid-column: span 2; justify-content: space-between; height: 56px; font-size: 17px; }
+
+  /* ---- Sections --------------------------------------------------------- */
+  main > section { margin-top: clamp(96px, 13vw, 200px); }
+  main > section.hero { margin-top: 0; }
+
+  /* Story: the statement holds still while the 9:16 frame passes */
+  .statement { grid-column: 1 / span 7; align-self: start; position: sticky; top: calc(var(--edge) + var(--cell) + 28px); }
+  .statement h2 {
+    font-size: clamp(30px, 4.5vw, 70px); font-weight: 600; line-height: 1.02; letter-spacing: -0.035em;
+    text-wrap: wrap;
+  }
+  .statement h2 .w { color: var(--unlit); transition: color .35s; }
+  .statement h2 .w.on { color: var(--ink); }
+  .statement p { margin-top: 32px; max-width: 46ch; font-size: 19px; }
+  .story .slot { grid-column: 9 / span 4; justify-self: end; width: min(100%, calc(88svh * 9 / 16)); }
+
+  .strip { --ratio: 4 / 1; min-height: 132px; }
+
+  /* Reasons: three rows share the height of the 1:4 banner */
+  .reasons { display: grid; grid-template-columns: clamp(112px, 24vw, 340px) minmax(0, 1fr); column-gap: var(--gap); padding: 0 var(--edge); }
+  .reasons .rows { display: grid; grid-template-rows: repeat(3, 1fr); border-bottom: 1px solid var(--ink); }
+  .reason {
+    border-top: 1px solid var(--ink); padding: 18px 0 22px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 20px;
+  }
+  .reason h3 { font-size: clamp(22px, 3.9vw, 60px); line-height: 1; letter-spacing: -0.035em; max-width: 14ch; }
+  .reason p { max-width: 38ch; margin-left: auto; width: min(100%, 38ch); font-size: 19px; }
+
+  /* Launch */
+  .launch .slot { grid-column: 1 / span 6; }
+  .closing { grid-column: 8 / span 5; display: flex; flex-direction: column; justify-content: space-between; gap: 48px; }
+  .closing h2 { font-size: clamp(34px, 5vw, 78px); line-height: .98; letter-spacing: -0.04em; }
+  .closing dl > div {
+    display: flex; justify-content: space-between; gap: 24px;
+    padding: 14px 0; border-top: 1px solid var(--ink);
+  }
+  .closing dt { color: var(--mute); }
+  .closing dd { font-weight: 600; text-align: right; }
+  .closing .cell { width: 100%; height: 64px; justify-content: space-between; font-size: 19px; padding: 0 20px; }
+  .closing .cell svg { width: 18px; height: 18px; }
+
+  footer {
+    margin: clamp(96px, 13vw, 200px) var(--edge) 0; padding: 18px 0 28px;
+    border-top: 1px solid var(--ink);
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px;
+    font-size: 14px; color: var(--mute);
+  }
+  footer strong { color: var(--ink); font-weight: 700; }
+
+  /* ---- Motion ----------------------------------------------------------- */
+  @keyframes rise { from { transform: translateY(42%); clip-path: inset(0 0 100% 0); } to { transform: none; clip-path: inset(-20% -5% -20% -5%); } }
+  @keyframes settle { from { transform: scale(1.06); } to { transform: none; } }
+  @keyframes drop { from { transform: translateY(-140%); } to { transform: none; } }
+  .top .cell { animation: drop .7s var(--ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .statement h2 .w { color: var(--ink); }
+  }
+
+  /* ---- Edit mode (?edit) ------------------------------------------------ */
+  .editing body { padding-bottom: 140px; }
+  .editing [data-k] { outline: 1px dashed transparent; outline-offset: 4px; cursor: text; min-width: 1ch; }
+  .editing [data-k]:hover { outline-color: currentColor; }
+  .editing [data-k]:focus { outline: 2px solid var(--accent); }
+  .editing .name > span { animation: none; }
+  .editor {
+    position: fixed; z-index: 80; left: 50%; bottom: 20px; transform: translateX(-50%);
+    display: flex; flex-direction: column;
+    width: max-content; max-width: calc(100vw - 40px);
+    box-shadow: 0 14px 40px -14px rgb(0 0 0 / .5);
+  }
+  .editor-row { display: flex; flex-wrap: wrap; }
+  .editor .cell { margin: 0 -1px -1px 0; flex: 1 0 auto; justify-content: center; }
+  .editor input[type="color"] {
+    width: 22px; height: 22px; padding: 0; border: 1px solid currentColor; background: none; cursor: pointer;
+  }
+  .editor input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+  .editor input[type="color"]::-webkit-color-swatch { border: 0; }
+  .editor .status { font-weight: 400; font-size: 13px; height: auto; min-height: 34px; padding-block: 8px; white-space: normal; line-height: 1.2; text-align: center; }
+  .slot-edit { position: absolute; left: 16px; bottom: 16px; z-index: 3; display: flex; flex-wrap: wrap; }
+  .film .slot-edit { left: var(--edge); bottom: var(--edge); }
+  .slot-edit .cell { cursor: pointer; margin: 0 0 -1px -1px; }
+  .slot.is-drop::after {
+    content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    border: 4px solid var(--ink); background: color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+
+  /* ---- Small screens ---------------------------------------------------- */
+  @media (max-width: 900px) {
+    .top .nav, .top .date { display: none; }
+    .lede .promise { grid-column: 1 / -1; }
+    .fact { grid-column: span 6; }
+    .lede .cell { grid-column: 1 / -1; }
+    .statement { grid-column: 1 / -1; position: static; }
+    .story .slot { grid-column: 5 / -1; margin-top: 48px; width: 100%; }
+    .launch .slot { grid-column: 1 / -1; }
+    .closing { grid-column: 1 / -1; margin-top: 32px; }
+    .reasons .rows { grid-template-rows: none; }
+    .reason p { margin-left: 0; }
+  }
+  @media (max-width: 520px) {
+    :root { --edge: 16px; --gap: 16px; }
+    body { font-size: 16px; }
+    .ph { font-size: 12px; padding: 12px; }
+    .reason p { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+
+<a class="skip" href="#story">Skip to content</a>
+
+<header class="top">
+  <nav class="links" aria-label="Sections">
+    <a class="cell cell--ink" href="#film" style="--i:0"><span data-k="brand">Brand</span></a>
+    <a class="cell nav" href="#story" style="--i:1"><span data-k="navStory">Story</span></a>
+    <a class="cell nav" href="#reasons" style="--i:2"><span data-k="navReasons">Reasons</span></a>
+    <a class="cell nav" href="#launch" style="--i:3"><span data-k="navLaunch">Launch</span></a>
+  </nav>
+  <div>
+    <span class="cell date" style="--i:4"><span data-k="date">Launch date</span></span>
+    <a class="cell cell--accent" href="#launch" style="--i:5">
+      <span data-k="cta">Call to action</span>
+      <svg class="arrow" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 7h12M8 2l5 5-5 5"/></svg>
+    </a>
+  </div>
+</header>
+
+<main>
+
+  <section class="hero" id="film">
+    <figure class="slot slot--accent film" data-asset="key-visual" data-film="film" data-alt="Key visual">
+      <div class="ph" style="--ph: 26cqw">
+        <span>Key visual and film</span>
+        <span>16:9 &middot; 3840 &times; 2160 &middot; 5 s loop</span>
+        <b>16:9</b>
+        <span>campaign/key-visual.jpg</span>
+        <span>campaign/film.mp4</span>
+      </div>
+      <button class="cell film-toggle" type="button" id="film-toggle" aria-pressed="false">
+        <svg viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path class="i-pause" d="M3 2h3v10H3zM8 2h3v10H8z"/><path class="i-play" d="M3 1.5v11l9-5.5z"/></svg>
+        <span>Pause film</span>
+      </button>
+    </figure>
+
+    <div class="band">
+      <h1 class="name" id="name"><span data-k="name">Product name</span></h1>
+    </div>
+
+    <div class="lede">
+      <p class="promise" data-k="promise">One line that says what it is and who it is for.</p>
+      <dl class="facts">
+        <div class="fact"><dt data-k="dateLabel">Available</dt><dd data-k="date">Launch date</dd></div>
+        <div class="fact"><dt data-k="priceLabel">Price</dt><dd data-k="price">From $000</dd></div>
+      </dl>
+      <a class="cell cell--accent" href="#launch">
+        <span data-k="cta">Call to action</span>
+        <svg class="arrow" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 7h12M8 2l5 5-5 5"/></svg>
+      </a>
+    </div>
+  </section>
+
+  <section class="story grid" id="story">
+    <div class="statement">
+      <h2 id="statement" data-k="statement">The campaign idea goes here, in one confident sentence long enough to fill three or four lines at this size.</h2>
+      <p data-k="statementBody">Follow it with two or three plain sentences about the product. What it does, who it is for, and one hard fact that proves it.</p>
+    </div>
+    <figure class="slot slot--ink" style="--ratio: 9 / 16" data-asset="social" data-alt="Social image">
+      <div class="ph" style="--ph: 46cqw">
+        <span>Social image</span>
+        <span>9:16 &middot; 2K</span>
+        <b>9:16</b>
+        <span>campaign/social.jpg</span>
+      </div>
+    </figure>
+  </section>
+
+  <section aria-label="Campaign banner">
+    <figure class="slot strip" data-asset="banner-wide" data-alt="Wide banner">
+      <div class="ph" style="--ph: 19cqw">
+        <span>Wide banner</span>
+        <span>4:1 &middot; 2K</span>
+        <b>4:1</b>
+        <span>campaign/banner-wide.jpg</span>
+      </div>
+    </figure>
+  </section>
+
+  <section class="reasons" id="reasons">
+    <h2 class="sr-only">Reasons</h2>
+    <figure class="slot slot--accent" style="--ratio: 1 / 4" data-asset="banner-tall" data-alt="Tall banner">
+      <div class="ph" style="--ph: 58cqw">
+        <span>Tall banner</span>
+        <span>1:4 &middot; 2K</span>
+        <b>1:4</b>
+        <span>campaign/banner-tall.jpg</span>
+      </div>
+    </figure>
+    <div class="rows">
+      <article class="reason">
+        <h3 data-k="reason1">First reason to want it</h3>
+        <p data-k="reason1Body">Name the benefit plainly. Back it with one detail a buyer can check for themselves.</p>
+      </article>
+      <article class="reason">
+        <h3 data-k="reason2">Second reason, said just as short</h3>
+        <p data-k="reason2Body">Keep each of these to two sentences. The picture beside them does the rest of the work.</p>
+      </article>
+      <article class="reason">
+        <h3 data-k="reason3">Third reason, the one that closes</h3>
+        <p data-k="reason3Body">End on the reason that answers the last doubt, then hand over to the launch details below.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="launch grid" id="launch">
+    <figure class="slot slot--ink" style="--ratio: 1 / 1" data-asset="square" data-alt="Square banner">
+      <div class="ph" style="--ph: 42cqw">
+        <span>Square banner</span>
+        <span>1:1 &middot; 2K</span>
+        <b>1:1</b>
+        <span>campaign/square.jpg</span>
+      </div>
+    </figure>
+    <div class="closing">
+      <h2 data-k="closing">Closing line, and the one thing to do next.</h2>
+      <div>
+        <dl>
+          <div><dt data-k="dateLabel">Available</dt><dd data-k="date">Launch date</dd></div>
+          <div><dt data-k="priceLabel">Price</dt><dd data-k="price">From $000</dd></div>
+          <div><dt data-k="whereLabel">Where</dt><dd data-k="where">brand.example</dd></div>
+        </dl>
+        <a class="cell cell--accent" href="#film">
+          <span data-k="cta">Call to action</span>
+          <svg class="arrow" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 7h12M8 2l5 5-5 5"/></svg>
+        </a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <strong data-k="brand">Brand</strong>
+  <span data-k="footer1">Concept campaign for a fictional brand. Made for AI Palooza, December 2026.</span>
+  <span data-k="footer2">Imagery and film generated with Runway.</span>
+</footer>
+
+<!-- Saved text, colours and asset names. Missing until the editor first saves; that is fine. -->
+<script src="campaign/content.js"></script>
+
+<script>
+(function () {
+  'use strict';
+
+  var DIR = 'campaign';
+  var DRAFT = 'vz-campaign-draft';
+  var STILL = ['jpg', 'png', 'webp', 'jpeg'];
+  var MOVIE = ['mp4', 'webm', 'mov'];
+  var COLORS = ['accent', 'ground', 'ink'];
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var editing = new URLSearchParams(location.search).has('edit');
+  var root = document.documentElement;
+
+  // ---- Content: campaign/content.js, or a newer draft kept in this browser ---
+  // Everything read from either place is checked before it touches the page.
+  function clean(raw) {
+    var c = { savedAt: 0, colors: {}, text: {}, assets: {} };
+    if (!raw || typeof raw !== 'object') return c;
+    c.savedAt = Number(raw.savedAt) || 0;
+    COLORS.forEach(function (k) {
+      var v = raw.colors && raw.colors[k];
+      if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) c.colors[k] = v.toLowerCase();
+    });
+    Object.keys(raw.text || {}).forEach(function (k) {
+      if (typeof raw.text[k] === 'string') c.text[k] = raw.text[k].slice(0, 2000);
+    });
+    Object.keys(raw.assets || {}).forEach(function (k) {
+      var a = raw.assets[k];
+      if (a && typeof a.file === 'string' && /^[a-z-]+\.(jpe?g|png|webp|mp4|webm|mov)$/.test(a.file)) {
+        c.assets[k] = { file: a.file, v: Number(a.v) || 0 };
+      }
+    });
+    return c;
+  }
+  var content = clean(window.CAMPAIGN);
+  try {
+    var draft = clean(JSON.parse(localStorage.getItem(DRAFT)));
+    if (draft.savedAt > content.savedAt) content = draft;
+  } catch (e) { /* no draft */ }
+
+  // ---- Colours ---------------------------------------------------------------
+  function luminance(hex) {
+    var ch = [1, 3, 5].map(function (i) {
+      var v = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  }
+  // Black or white, whichever reads better on the accent.
+  function onAccent(hex) {
+    var l = luminance(hex);
+    return 1.05 / (l + 0.05) >= (l + 0.05) / 0.054 ? '#ffffff' : '#0c0c0c';
+  }
+  var defaults = { colors: {}, text: {} };
+  COLORS.forEach(function (k) {
+    defaults.colors[k] = getComputedStyle(root).getPropertyValue('--' + k).trim();
+  });
+  function applyColors() {
+    COLORS.forEach(function (k) {
+      if (content.colors[k]) root.style.setProperty('--' + k, content.colors[k]);
+      else root.style.removeProperty('--' + k);
+    });
+    if (content.colors.accent) root.style.setProperty('--on-accent', onAccent(content.colors.accent));
+    else root.style.removeProperty('--on-accent');
+    root.style.colorScheme = luminance(content.colors.ground || defaults.colors.ground) < 0.2 ? 'dark' : 'light';
+  }
+  applyColors();
+
+  // ---- Text ------------------------------------------------------------------
+  var fields = Array.prototype.slice.call(document.querySelectorAll('[data-k]'));
+  fields.forEach(function (el) {
+    var k = el.getAttribute('data-k');
+    if (!(k in defaults.text)) defaults.text[k] = el.textContent;
+    if (k in content.text) el.textContent = content.text[k];
+  });
+  function setTitle() {
+    var name = (content.text.name || '').replace(/\s+/g, ' ').trim();
+    var brand = (content.text.brand || '').trim();
+    if (name) document.title = brand ? name + ' | ' + brand : name;
+  }
+  setTitle();
+
+  // ---- Browser storage -------------------------------------------------------
+  // Holds asset files that are not in the campaign folder yet, so a replaced
+  // image survives a reload, and remembers the connected folder between visits.
+  function store(mode, work) {
+    return new Promise(function (resolve, reject) {
+      var open;
+      try { open = indexedDB.open('vz-editor', 1); } catch (e) { return reject(e); }
+      open.onupgradeneeded = function () { open.result.createObjectStore('kv'); };
+      open.onerror = function () { reject(open.error); };
+      open.onsuccess = function () {
+        var tx = open.result.transaction('kv', mode);
+        var req = work(tx.objectStore('kv'));
+        tx.oncomplete = function () { resolve(req); };
+        tx.onerror = tx.onabort = function () { reject(tx.error); };
+      };
+    });
+  }
+  function draftAssets(keys) {
+    var requests = {};
+    return store('readonly', function (s) {
+      keys.forEach(function (k) { requests[k] = s.get('asset:' + k); });
+    }).then(function () {
+      var found = {};
+      keys.forEach(function (k) {
+        var hit = requests[k].result;
+        if (hit && hit.file instanceof Blob && typeof hit.name === 'string') found[k] = hit;
+      });
+      return found;
+    }).catch(function () { return {}; });
+  }
+
+  // ---- Assets: a draft from this browser, else the file in the folder, -------
+  // ---- else the placeholder ---------------------------------------------------
+  function candidates(name, exts) {
+    var list = exts.map(function (ext) { return DIR + '/' + name + '.' + ext; });
+    var saved = content.assets[name];
+    if (saved) list.unshift(DIR + '/' + saved.file + '?v=' + saved.v);
+    return list;
+  }
+  function loadStill(urls, i, done) {
+    if (i >= urls.length) return done(null);
+    var img = new Image();
+    img.onload = function () { done(img); };
+    img.onerror = function () { loadStill(urls, i + 1, done); };
+    img.src = urls[i];
+  }
+  function showStill(slot, img) {
+    var old = slot.querySelector(':scope > img');
+    if (old) old.remove();
+    img.onload = img.onerror = null;
+    img.alt = slot.getAttribute('data-alt') || '';
+    slot.insertBefore(img, slot.firstChild);
+    slot.classList.add('has-media');
+  }
+
+  var filmVideo = null;
+  var toggle = document.getElementById('film-toggle');
+  function syncToggle() {
+    var paused = !filmVideo || filmVideo.paused;
+    toggle.setAttribute('aria-pressed', String(paused));
+    toggle.querySelector('span').textContent = paused ? 'Play film' : 'Pause film';
+  }
+  toggle.addEventListener('click', function () {
+    if (!filmVideo) return;
+    if (filmVideo.paused) filmVideo.play().catch(function () {}); else filmVideo.pause();
+  });
+  function showFilm(slot, urls, i) {
+    if (i === 0) {
+      var old = slot.querySelector(':scope > video');
+      if (old) old.remove();
+      slot.classList.remove('has-film');
+      filmVideo = null;
+    }
+    if (i >= urls.length) return;
+    var video = document.createElement('video');
+    video.muted = true; video.loop = true; video.playsInline = true;
+    video.setAttribute('muted', ''); video.setAttribute('playsinline', '');
+    video.preload = 'auto';
+    video.setAttribute('aria-label', (slot.getAttribute('data-alt') || 'Film') + ', five second loop');
+    video.addEventListener('error', function () { video.remove(); showFilm(slot, urls, i + 1); });
+    video.addEventListener('loadeddata', function () {
+      slot.classList.add('has-media', 'has-film');
+      filmVideo = video;
+      if (!reduced) video.play().catch(function () {});
+      syncToggle();
+    });
+    video.addEventListener('play', syncToggle);
+    video.addEventListener('pause', syncToggle);
+    video.src = urls[i];
+    slot.insertBefore(video, slot.querySelector(':scope > .ph'));
+  }
+
+  var slots = Array.prototype.slice.call(document.querySelectorAll('.slot[data-asset]'));
+  var assetKeys = [];
+  slots.forEach(function (slot) {
+    assetKeys.push(slot.getAttribute('data-asset'));
+    if (slot.hasAttribute('data-film')) assetKeys.push(slot.getAttribute('data-film'));
+  });
+  var drafts = {};
+  var ready = draftAssets(assetKeys).then(function (found) {
+    drafts = found;
+    slots.forEach(function (slot) {
+      var key = slot.getAttribute('data-asset');
+      var stills = candidates(key, STILL);
+      if (drafts[key]) stills.unshift(URL.createObjectURL(drafts[key].file));
+      loadStill(stills, 0, function (img) { if (img) showStill(slot, img); });
+      var filmKey = slot.getAttribute('data-film');
+      if (!filmKey) return;
+      var films = candidates(filmKey, MOVIE);
+      if (drafts[filmKey]) films.unshift(URL.createObjectURL(drafts[filmKey].file));
+      showFilm(slot, films, 0);
+    });
+  });
+
+  // ---- Product name: set as wide as the sheet, whatever its length -----------
+  var nameEl = document.getElementById('name');
+  var hero = document.querySelector('.hero');
+  var band = document.querySelector('.band');
+  function fitName() {
+    var inner = nameEl.firstElementChild;
+    nameEl.style.fontSize = '100px';
+    var natural = inner.getBoundingClientRect().width || 1;
+    var cap = Math.min(window.innerHeight * 0.27, window.innerWidth * 0.3);
+    var size = Math.min(100 * nameEl.clientWidth / natural * 0.995, cap);
+    nameEl.style.fontSize = size + 'px';
+    hero.style.setProperty('--band', band.offsetHeight + 'px');
+  }
+  fitName();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitName);
+  window.addEventListener('resize', fitName);
+
+  // ---- Statement: words take ink as the section is read ----------------------
+  var statement = document.getElementById('statement');
+  if (!reduced && !editing) {
+    var words = statement.textContent.trim().split(/\s+/);
+    statement.setAttribute('aria-label', words.join(' '));
+    statement.textContent = '';
+    var spans = words.map(function (word, i) {
+      var s = document.createElement('span');
+      s.className = 'w';
+      s.setAttribute('aria-hidden', 'true');
+      s.textContent = word;
+      statement.appendChild(s);
+      if (i < words.length - 1) statement.appendChild(document.createTextNode(' '));
+      return s;
+    });
+    var ticking = false;
+    var light = function () {
+      ticking = false;
+      var r = statement.getBoundingClientRect();
+      var vh = window.innerHeight;
+      // 0 when the statement's top reaches 85% of the viewport, 1 when it reaches 30%.
+      var p = (vh * 0.85 - r.top) / (vh * 0.55);
+      var lit = Math.round(Math.max(0, Math.min(1, p)) * spans.length);
+      spans.forEach(function (s, i) { s.classList.toggle('on', i < lit); });
+    };
+    window.addEventListener('scroll', function () {
+      if (!ticking) { ticking = true; requestAnimationFrame(light); }
+    }, { passive: true });
+    window.addEventListener('resize', light);
+    light();
+  }
+
+  // ---- Shift+E opens edit mode -----------------------------------------------
+  if (!editing) {
+    document.addEventListener('keydown', function (e) {
+      var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+      if (e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && e.key === 'E' && !typing) location.search = '?edit';
+    });
+    return;
+  }
+
+  // ============================================================================
+  // Edit mode
+  // ============================================================================
+  root.classList.add('editing');
+  var canWrite = 'showDirectoryPicker' in window;
+  var dir = null;          // handle on the campaign/ folder, once connected
+  var remembered = null;   // handle from an earlier visit that needs permission again
+  var pending = {};        // asset files chosen but not yet written to the folder
+  var unstored = {};       // of those, the ones the browser could not keep either
+  var saveTimer = null;
+
+  function el(tag, attrs, kids) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'text') node.textContent = attrs[k]; else node.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (kid) { node.appendChild(kid); });
+    return node;
+  }
+
+  // ---- Toolbar ---------------------------------------------------------------
+  var status = el('span', { 'class': 'cell status', role: 'status' });
+  var folderBtn = el('button', { 'class': 'cell', type: 'button', text: 'Connect folder' });
+  var downloadBtn = el('button', { 'class': 'cell', type: 'button', text: 'Download content.js' });
+  var resetBtn = el('button', { 'class': 'cell', type: 'button', text: 'Reset' });
+  var doneBtn = el('button', { 'class': 'cell cell--ink', type: 'button', text: 'Done' });
+  var pickers = {};
+  var row = el('div', { 'class': 'editor-row' });
+  var bar = el('div', { 'class': 'editor', role: 'toolbar', 'aria-label': 'Page editor' }, [row, status]);
+  [['accent', 'Accent'], ['ground', 'Background'], ['ink', 'Text']].forEach(function (pair) {
+    var input = el('input', { type: 'color', id: 'ed-' + pair[0], value: content.colors[pair[0]] || defaults.colors[pair[0]] });
+    input.addEventListener('input', function () { setColor(pair[0], input.value); });
+    pickers[pair[0]] = input;
+    row.appendChild(el('label', { 'class': 'cell', 'for': 'ed-' + pair[0] }, [el('span', { text: pair[1] }), input]));
+    if (pair[0] === 'accent' && 'EyeDropper' in window) {
+      var dropper = el('button', { 'class': 'cell', type: 'button', text: 'Pick from page' });
+      dropper.addEventListener('click', function () {
+        new window.EyeDropper().open().then(function (r) {
+          var hex = String(r.sRGBHex).slice(0, 7);
+          if (/^#[0-9a-f]{6}$/i.test(hex)) { pickers.accent.value = hex; setColor('accent', hex); }
+        }).catch(function () {});
+      });
+      row.appendChild(dropper);
+    }
+  });
+  if (canWrite) row.appendChild(folderBtn);
+  [downloadBtn, resetBtn, doneBtn].forEach(function (b) { row.appendChild(b); });
+  document.body.appendChild(bar);
+
+  function say(msg) { status.textContent = msg; }
+  function setColor(k, hex) {
+    content.colors[k] = hex.toLowerCase();
+    applyColors();
+    changed();
+  }
+
+  // ---- Saving ----------------------------------------------------------------
+  function serialise() {
+    return '/* Written by the editor in this page (?edit). Safe to edit by hand. */\n' +
+      'window.CAMPAIGN = ' + JSON.stringify(content, null, 2) + ';\n';
+  }
+  function changed() {
+    content.savedAt = Date.now();
+    try { localStorage.setItem(DRAFT, JSON.stringify(content)); } catch (e) { /* storage full or blocked */ }
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 500);
+  }
+  async function writeFile(name, data) {
+    var handle = await dir.getFileHandle(name, { create: true });
+    var out = await handle.createWritable();
+    await out.write(data);
+    await out.close();
+  }
+  function dropDraft(key) {
+    store('readwrite', function (s) { return s.delete('asset:' + key); }).catch(function () {});
+  }
+  async function save() {
+    clearTimeout(saveTimer);
+    if (!dir) {
+      say(canWrite
+        ? 'Kept in this browser. Connect the folder to write it into campaign/ as well.'
+        : 'Kept in this browser. To use it elsewhere, download content.js and copy the files into campaign/.');
+      return false;
+    }
+    try {
+      var keys = Object.keys(pending);
+      for (var i = 0; i < keys.length; i++) {
+        say('Saving ' + pending[keys[i]].name + '…');
+        await writeFile(pending[keys[i]].name, pending[keys[i]].file);
+        delete pending[keys[i]];
+        delete unstored[keys[i]];
+        dropDraft(keys[i]);
+      }
+      await writeFile('content.js', serialise());
+      say('Saved to the campaign folder.');
+      return true;
+    } catch (e) {
+      say('Could not save: ' + e.message);
+      return false;
+    }
+  }
+
+  function connected(handle) {
+    dir = handle;
+    folderBtn.textContent = 'Folder connected';
+    store('readwrite', function (s) { return s.put(handle, 'dir'); }).catch(function () {});
+    return save();
+  }
+  folderBtn.addEventListener('click', async function () {
+    try {
+      if (remembered && await remembered.requestPermission({ mode: 'readwrite' }) === 'granted') {
+        return connected(remembered);
+      }
+      var picked = await window.showDirectoryPicker({ mode: 'readwrite', id: 'vz-campaign' });
+      if (picked.name === DIR) return connected(picked);
+      // Otherwise it must be the folder this page lives in.
+      var page = decodeURIComponent(location.pathname.split('/').pop()) || 'index.html';
+      try { await picked.getFileHandle(page); }
+      catch (e) { say('Pick the folder that holds ' + page + ', or its campaign folder.'); return; }
+      return connected(await picked.getDirectoryHandle(DIR, { create: true }));
+    } catch (e) {
+      if (e.name !== 'AbortError') say('Could not open the folder: ' + e.message);
+    }
+  });
+  if (canWrite) {
+    store('readonly', function (s) { return s.get('dir'); }).then(async function (req) {
+      var handle = req.result;
+      if (!handle) return;
+      if (await handle.queryPermission({ mode: 'readwrite' }) === 'granted') {
+        dir = handle; folderBtn.textContent = 'Folder connected'; say('Changes save to the campaign folder.');
+        if (Object.keys(pending).length) save();
+      } else {
+        remembered = handle; folderBtn.textContent = 'Reconnect folder';
+      }
+    }).catch(function () {});
+  }
+  say(canWrite
+    ? 'Click text to edit. Drop files on a slot. Changes are kept in this browser; connect the folder to write them into campaign/.'
+    : 'Click text to edit. Drop files on a slot. Changes are kept in this browser only (Chrome or Edge can also write them into campaign/).');
+  // Files replaced on an earlier visit still need writing once a folder is connected.
+  ready.then(function () {
+    Object.keys(drafts).forEach(function (key) {
+      if (!pending[key]) pending[key] = { name: drafts[key].name, file: drafts[key].file };
+    });
+    if (dir && Object.keys(pending).length) save();
+  });
+
+  downloadBtn.addEventListener('click', function () {
+    var url = URL.createObjectURL(new Blob([serialise()], { type: 'text/javascript' }));
+    var a = el('a', { href: url, download: 'content.js' });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    say('Downloaded. Put content.js in the campaign folder.');
+  });
+  resetBtn.addEventListener('click', async function () {
+    if (!window.confirm('Reset all text and colours to the placeholders? Files in the campaign folder stay.')) return;
+    content.text = {}; content.colors = {};
+    content.savedAt = Date.now();
+    try { localStorage.setItem(DRAFT, JSON.stringify(content)); } catch (e) { /* ignore */ }
+    await save();
+    location.reload();
+  });
+  doneBtn.addEventListener('click', async function () {
+    await save();
+    var atRisk = Object.keys(pending).filter(function (key) { return unstored[key]; });
+    if (atRisk.length &&
+        !window.confirm('Some files could not be kept in the browser and are not in the folder yet: ' +
+          atRisk.join(', ') + '. They will disappear. Leave edit mode anyway?')) return;
+    location.replace(location.pathname);
+  });
+
+  // ---- Text editing ----------------------------------------------------------
+  fields.forEach(function (field) {
+    var k = field.getAttribute('data-k');
+    field.setAttribute('contenteditable', 'plaintext-only');
+    if (field.contentEditable !== 'plaintext-only') field.setAttribute('contenteditable', 'true');
+    field.spellcheck = true;
+    field.addEventListener('keydown', function (e) {
+      // Only the product name may break onto a second line.
+      if (e.key === 'Enter' && k !== 'name') { e.preventDefault(); field.blur(); }
+    });
+    field.addEventListener('paste', function (e) {
+      if (field.contentEditable === 'plaintext-only') return;
+      e.preventDefault();
+      document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text'));
+    });
+    field.addEventListener('input', function () {
+      var value = field.innerText.replace(/ /g, ' ').replace(/\n+$/, '');
+      if (k !== 'name') value = value.replace(/\s*\n\s*/g, ' ');
+      if (value === defaults.text[k]) delete content.text[k]; else content.text[k] = value;
+      fields.forEach(function (other) {
+        if (other !== field && other.getAttribute('data-k') === k) other.textContent = value;
+      });
+      if (k === 'name') fitName();
+      setTitle();
+      changed();
+    });
+  });
+  // Links stay put while their labels are being edited.
+  document.addEventListener('click', function (e) {
+    var link = e.target.closest('a[href]');
+    if (link && !link.hasAttribute('download')) e.preventDefault();
+  }, true);
+
+  // ---- Asset replacement -----------------------------------------------------
+  var TYPES = {
+    'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp',
+    'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov'
+  };
+  function take(slot, file) {
+    var ext = TYPES[file.type];
+    var isFilm = /^video\//.test(file.type);
+    var key = isFilm ? slot.getAttribute('data-film') : slot.getAttribute('data-asset');
+    if (!ext) { say('Use jpg, png or webp for images, and mp4, webm or mov for the film.'); return; }
+    if (!key) { say('Only the hero takes a film.'); return; }
+    var url = URL.createObjectURL(file);
+    if (isFilm) showFilm(slot, [url], 0);
+    else loadStill([url], 0, function (img) { if (img) showStill(slot, img); });
+    var name = key + '.' + ext;
+    var v = Date.now();
+    content.assets[key] = { file: name, v: v };
+    pending[key] = { name: name, file: file };
+    store('readwrite', function (s) { return s.put({ name: name, file: file, v: v }, 'asset:' + key); })
+      .then(function () { delete unstored[key]; }, function () {
+        unstored[key] = true;
+        if (!dir) say('The browser could not keep ' + name + '. Connect the folder to save it.');
+      });
+    changed();
+  }
+  slots.forEach(function (slot) {
+    var controls = el('div', { 'class': 'slot-edit' });
+    var kinds = [['Replace image', 'image/jpeg,image/png,image/webp']];
+    if (slot.hasAttribute('data-film')) kinds.push(['Replace film', 'video/mp4,video/webm,video/quicktime']);
+    kinds.forEach(function (kind) {
+      var input = el('input', { type: 'file', accept: kind[1], 'class': 'sr-only' });
+      input.addEventListener('change', function () {
+        if (input.files[0]) take(slot, input.files[0]);
+        input.value = '';
+      });
+      controls.appendChild(el('label', { 'class': 'cell' }, [el('span', { text: kind[0] }), input]));
+    });
+    slot.appendChild(controls);
+    slot.addEventListener('dragover', function (e) { e.preventDefault(); slot.classList.add('is-drop'); });
+    slot.addEventListener('dragleave', function () { slot.classList.remove('is-drop'); });
+    slot.addEventListener('drop', function (e) {
+      e.preventDefault();
+      slot.classList.remove('is-drop');
+      if (e.dataTransfer.files[0]) take(slot, e.dataTransfer.files[0]);
+    });
+  });
+  // A file dropped outside a slot must not replace the page.
+  ['dragover', 'drop'].forEach(function (type) {
+    window.addEventListener(type, function (e) { e.preventDefault(); });
+  });
+})();
+</script>
+</body>
+</html>

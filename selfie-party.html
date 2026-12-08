@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selfie Friends</title>
+<style>
+  @font-face {
+    font-family: "Overused Grotesk";
+    src: url("fonts/OverusedGrotesk-VF.woff2") format("woff2"),
+         url("fonts/OverusedGrotesk-VF.woff") format("woff");
+    font-weight: 300 900;
+    font-display: swap;
+  }
+  :root {
+    --ground: #f2f2f0;
+    --ink: #0c0c0c;
+    --accent: #0b3bff;
+    --on-accent: #fff;
+    --mute: color-mix(in srgb, var(--ink) 62%, var(--ground));
+    --font: "Overused Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --edge: 20px;
+    --gap: 20px;
+    --cell: 44px;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.35 var(--font); }
+  ::selection { background: var(--accent); color: var(--on-accent); }
+  main { padding: var(--edge); }
+  .layout {
+    display: grid; grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gap); row-gap: 20px; align-items: start;
+  }
+  header { grid-column: 1 / -1; padding: 14px 0; border-bottom: 1px solid var(--ink); }
+  h1 { margin: 0; font-size: clamp(3rem, 11.6vw, 12rem); font-weight: 800; line-height: .8; letter-spacing: -.045em; }
+  .stage {
+    grid-column: 1 / span 7; position: relative; isolation: isolate;
+    overflow: hidden; width: min(100%, 62svh); background: var(--accent);
+  }
+  canvas, video { display: block; width: 100%; aspect-ratio: 4 / 5; }
+  canvas { position: relative; }
+  video { position: absolute; inset: 0; object-fit: cover; transform: scaleX(-1); }
+  .guide { position: absolute; inset: 20% 28% 28%; border: 2px dashed white; border-radius: 50%; pointer-events: none; }
+  [hidden] { display: none !important; }
+  .friend {
+    position: absolute; width: 19%; min-width: 44px; min-height: 44px; aspect-ratio: 1;
+    padding: 0; border: 0; background: transparent; border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .fingertip {
+    position: absolute; width: 16px; height: 16px; border: 2px solid #fff;
+    border-radius: 50%; box-shadow: 0 0 0 1px #0b3bff; pointer-events: none;
+    transform: translate(-50%, -50%);
+  }
+  .friend:hover, .friend:focus-visible { box-shadow: 0 0 0 2px #fff; }
+  .panel { grid-column: 8 / -1; }
+  .intro { max-width: 28ch; margin: 0 0 24px; font-size: clamp(1.45rem, 3vw, 2.7rem); line-height: 1.05; letter-spacing: -.025em; }
+  button, summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .actions button, .asset button {
+    min-height: var(--cell); border: 1px solid var(--ink); padding: 0 16px;
+    font: 500 15px/1 var(--font); color: var(--ink); background: var(--ground);
+    transition: background-color .18s, color .18s, transform .12s;
+  }
+  .actions button:not(:disabled):hover, .asset button:hover { background: var(--ink); color: var(--ground); }
+  .actions .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+  .actions button:not(:disabled):active, .asset button:active { transform: translateY(1px); }
+  button:disabled { opacity: .6; cursor: wait; }
+  #hint { margin: 14px 0 20px; color: var(--mute); font-size: 15px; min-height: 2lh; }
+  details { border-block: 1px solid var(--ink); }
+  summary { width: fit-content; min-height: var(--cell); padding-block: 11px; font-weight: 700; }
+  .asset {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; border-top: 1px solid var(--ink); padding-block: 10px;
+  }
+  .backgrounds { margin-bottom: 16px; }
+  .background-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding-bottom: 10px; }
+  .background-controls label { display: grid; gap: 4px; font-size: 14px; }
+  select {
+    min-height: var(--cell); max-width: 100%; padding: 0 8px; border: 1px solid var(--ink);
+    background: var(--ground); color: var(--ink); font: 500 15px var(--font);
+  }
+  #background-status { margin: 0 0 10px; color: var(--mute); font-size: 15px; }
+  #background-status:empty { display: none; }
+  small { display: block; color: var(--mute); margin: 0 0 12px; }
+  @media (max-width: 700px) {
+    :root { --edge: 16px; --gap: 16px; }
+    .stage, .panel { grid-column: 1 / -1; }
+    .stage { width: min(100%, 420px, 52svh); }
+    .intro { margin-bottom: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="layout">
+    <header>
+      <h1>Selfie Friends</h1>
+    </header>
+    <div class="stage">
+      <video id="camera" autoplay muted playsinline hidden></video>
+      <canvas id="card" width="800" height="1000" aria-label="Selfie photo card preview"></canvas>
+      <div class="guide" id="guide" hidden></div>
+      <div class="fingertip" id="fingertip" hidden></div>
+      <button class="friend" type="button" aria-label="Bump Puff"></button>
+      <button class="friend" type="button" aria-label="Bump Peach"></button>
+      <button class="friend" type="button" aria-label="Bump Twinkle"></button>
+    </div>
+    <section class="panel" aria-label="Photo booth controls">
+      <p class="intro">Give the characters a nudge in live AR, then capture the whole scene.</p>
+      <div class="actions">
+        <button type="button" id="open-camera" class="primary">Start live AR</button>
+        <button type="button" id="capture" class="primary" hidden>Capture</button>
+        <button type="button" id="cancel" hidden>Cancel</button>
+        <button type="button" id="upload">Upload a photo</button>
+        <button type="button" id="reset" hidden>Use sample photo</button>
+        <button type="button" id="save-photo" hidden>Download original photo</button>
+        <button type="button" id="save" class="primary" hidden>Download AR photo</button>
+      </div>
+      <p id="hint" role="status"></p>
+      <details class="backgrounds" id="backgrounds">
+        <summary>Photo background</summary>
+        <div class="background-controls">
+          <label>Backdrop
+            <select id="background">
+              <option value="original">Original</option>
+              <option value="blue">Campaign blue</option>
+              <option value="ink">Ink black</option>
+              <option value="paper">Studio gray</option>
+              <option value="brand" disabled>Brand image</option>
+            </select>
+          </label>
+          <div class="actions"><button type="button" id="upload-background">Upload brand image</button></div>
+        </div>
+        <p id="background-status" role="status"></p>
+        <input id="background-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+      </details>
+      <details>
+        <summary>Customize characters</summary>
+        <small>Choose a transparent PNG for any character. Changes last for this tab.</small>
+        <div class="asset"><span>Puff</span><button type="button" data-asset="0" aria-label="Replace Puff PNG">Choose PNG</button></div>
+        <div class="asset"><span>Peach</span><button type="button" data-asset="1" aria-label="Replace Peach PNG">Choose PNG</button></div>
+        <div class="asset"><span>Twinkle</span><button type="button" data-asset="2" aria-label="Replace Twinkle PNG">Choose PNG</button></div>
+      </details>
+      <input id="photo-file" type="file" accept="image/*" hidden>
+      <input id="camera-file" type="file" accept="image/*" capture="user" hidden>
+      <input id="asset-file" type="file" accept=".png,image/png" hidden>
+    </section>
+  </div>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const canvas = byId('card');
+  const ctx = canvas.getContext('2d');
+  const video = byId('camera');
+  const friendButtons = [...document.querySelectorAll('.friend')];
+  const friends = [
+    { name: 'Puff', emoji: '☁️', color: '#e2d5ff', x: -190, y: -125 },
+    { name: 'Peach', emoji: '🍑', color: '#ffc5b7', x: 190, y: -85 },
+    { name: 'Twinkle', emoji: '⭐', color: '#ffe28c', x: 164, y: 160 }
+  ];
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const defaultAnchor = { x: 400, y: 460, scale: 1, roll: 0 };
+  const visionBase = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32';
+  const faceModel = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+  const defaultHint = 'Tap a floating character to make it bounce.';
+  const handModel = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+  const motion = friends.map(() => ({ x: 0, y: 0, vx: 0, vy: 0, touching: false }));
+  let handPromise;
+  let handTracker = null;
+  let fingertip = null;
+  let lastHandTime = -Infinity;
+  let lastHandFrame = -1;
+  let lastAnimation = 0;
+  let stickerOverlay = null;
+  let liveSegmenter = null;
+  let liveCutout = null;
+  let liveFrame = null;
+  let lastSegmentation = -Infinity;
+  let lastSegmentFrame = -1;
+  let anchor = { ...defaultAnchor };
+  let photo = null;
+  let stream = null;
+  let assetIndex = 0;
+  const backgroundColors = { blue: '#0b3bff', ink: '#0c0c0c', paper: '#f2f2f0' };
+  const segmenterModel = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite';
+  let backgroundChoice = 'original';
+  let brandBackground = null;
+  let foreground = null;
+  let foregroundPromise = null;
+  let segmenterPromise;
+  let visionPromise;
+  let backgroundRequest = 0;
+  let landmarkerPromise;
+  let tracker = null;
+  let trackingStatus = '';
+  let liveAnchor = null;
+  let lastVideoTime = -1;
+  let lastDetection = -Infinity;
+  let cameraRequest = 0;
+
+  function toggle(id, visible) {
+    byId(id).hidden = !visible;
+  }
+
+  function setHint(message) {
+    byId('hint').textContent = message;
+  }
+
+  function updateControls() {
+    const cameraOpen = Boolean(stream);
+    const stickersVisible = cameraOpen ? Boolean(liveAnchor) || trackingStatus === 'fallback' : !stickerOverlay;
+    toggle('camera', cameraOpen);
+    toggle('guide', cameraOpen && !liveAnchor);
+    toggle('capture', cameraOpen);
+    toggle('cancel', cameraOpen);
+    toggle('open-camera', !cameraOpen);
+    toggle('upload', !cameraOpen);
+    toggle('reset', !cameraOpen && Boolean(photo));
+    toggle('save-photo', !cameraOpen && Boolean(photo));
+    toggle('save', !cameraOpen);
+    friendButtons.forEach(button => { button.hidden = !stickersVisible; });
+  }
+
+  function coverRect(sourceWidth, sourceHeight) {
+    const scale = Math.max(canvas.width / sourceWidth, canvas.height / sourceHeight);
+    const width = sourceWidth * scale;
+    const height = sourceHeight * scale;
+    return { x: (canvas.width - width) / 2, y: (canvas.height - height) / 2, width, height };
+  }
+
+  function drawCover(context, source, sourceWidth, sourceHeight) {
+    const { x, y, width, height } = coverRect(sourceWidth, sourceHeight);
+    context.drawImage(source, x, y, width, height);
+  }
+
+  function drawBackground(choice) {
+    ctx.fillStyle = backgroundColors[choice] || backgroundColors.blue;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (choice === 'brand' && brandBackground) {
+      drawCover(ctx, brandBackground, brandBackground.width, brandBackground.height);
+    }
+  }
+
+  function drawSample() {
+    drawBackground(backgroundChoice);
+    ctx.fillStyle = '#ffffff4d';
+    for (let y = 24; y < 1000; y += 24) {
+      for (let x = 24; x < 800; x += 24) ctx.fillRect(x, y, 2, 2);
+    }
+    ctx.fillStyle = '#f2f2f0';
+    ctx.beginPath();
+    ctx.ellipse(400, 455, 225, 280, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '220px system-ui';
+    ctx.fillText('😊', 400, 465);
+  }
+
+  function drawFriend(ctx, friend, x, y, size) {
+    if (friend.image) {
+      const scale = size / Math.max(friend.image.width, friend.image.height);
+      const width = friend.image.width * scale;
+      const height = friend.image.height * scale;
+      ctx.drawImage(friend.image, x - width / 2, y - height / 2, width, height);
+      return;
+    }
+    ctx.fillStyle = friend.color;
+    ctx.beginPath();
+    ctx.arc(x, y, size / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `${Math.round(size * .59)}px system-ui`;
+    ctx.fillText(friend.emoji, x, y + 3);
+  }
+
+  function render(time = 0, stickerTarget = ctx) {
+    if (stream) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (liveCutout && backgroundChoice !== 'original') {
+        drawBackground(backgroundChoice);
+        ctx.drawImage(liveCutout, 0, 0);
+      }
+    } else if (photo) {
+      if (foreground && backgroundChoice !== 'original') {
+        drawBackground(backgroundChoice);
+        ctx.drawImage(foreground, 0, 0);
+      } else {
+        drawCover(ctx, photo, photo.width, photo.height);
+      }
+    } else {
+      drawSample();
+    }
+
+    if (stickerOverlay && !stream) {
+      ctx.drawImage(stickerOverlay, 0, 0);
+      return;
+    }
+    if (stream && !liveAnchor && trackingStatus !== 'fallback') return;
+    const pose = stream ? liveAnchor || defaultAnchor : anchor;
+    friends.forEach((friend, index) => {
+      const bob = reducedMotion.matches ? 0 : Math.sin(time / 480 + index * 2) * 13;
+      const placement = friendPosition(pose, friend.x, friend.y + bob, 148);
+      const body = motion[index];
+      placement.x = clamp(placement.x + body.x, placement.size / 2, canvas.width - placement.size / 2);
+      placement.y = clamp(placement.y + body.y, placement.size / 2, canvas.height - placement.size / 2);
+      body.placement = placement;
+      drawSticker(stickerTarget, friend, placement, pose.roll + body.vx / 1300);
+      const button = friendButtons[index];
+      button.style.left = `${placement.x / 8}%`;
+      button.style.top = `${placement.y / 10}%`;
+      button.style.width = `${placement.size / 8}%`;
+    });
+  }
+
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  function bump(body, dx, dy) {
+    body.vx = clamp(body.vx + dx, -950, 950);
+    body.vy = clamp(body.vy + dy, -950, 950);
+  }
+
+  function moveCharacters(seconds) {
+    for (const body of motion) {
+      const damping = Math.exp(-7 * seconds);
+      body.vx = (body.vx - 30 * body.x * seconds) * damping;
+      body.vy = (body.vy - 30 * body.y * seconds) * damping;
+      body.x += body.vx * seconds;
+      body.y += body.vy * seconds;
+    }
+  }
+
+  function friendPosition(pose, x, y, diameter) {
+    const cos = Math.cos(pose.roll);
+    const sin = Math.sin(pose.roll);
+    const size = diameter * pose.scale;
+    const margin = size * .6;
+    return {
+      x: Math.min(800 - margin, Math.max(margin, pose.x + (x * cos - y * sin) * pose.scale)),
+      y: Math.min(1000 - margin, Math.max(margin, pose.y + (x * sin + y * cos) * pose.scale)),
+      size
+    };
+  }
+
+  function drawSticker(ctx, friend, { x, y, size }, roll) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(roll);
+    drawFriend(ctx, friend, 0, 0, size);
+    ctx.restore();
+  }
+
+  function loadVision() {
+    visionPromise ??= (async () => {
+      const vision = await import(`${visionBase}/vision_bundle.mjs`);
+      const files = await vision.FilesetResolver.forVisionTasks(`${visionBase}/wasm`);
+      return { vision, files };
+    })().catch(error => {
+      visionPromise = null;
+      throw error;
+    });
+    return visionPromise;
+  }
+
+  function loadLandmarker() {
+    landmarkerPromise ??= (async () => {
+      const { vision: { FaceLandmarker }, files } = await loadVision();
+      return FaceLandmarker.createFromOptions(files, {
+        baseOptions: { modelAssetPath: faceModel },
+        runningMode: 'VIDEO',
+        numFaces: 1
+      });
+    })().catch(error => {
+      landmarkerPromise = null;
+      throw error;
+    });
+    return landmarkerPromise;
+  }
+
+  function loadHandTracker() {
+    handPromise ??= (async () => {
+      const { vision: { HandLandmarker }, files } = await loadVision();
+      return HandLandmarker.createFromOptions(files, {
+        baseOptions: { modelAssetPath: handModel },
+        runningMode: 'VIDEO',
+        numHands: 1
+      });
+    })().catch(error => {
+      handPromise = null;
+      throw error;
+    });
+    return handPromise;
+  }
+
+  function loadSegmenter() {
+    segmenterPromise ??= (async () => {
+      const { vision: { ImageSegmenter }, files } = await loadVision();
+      return ImageSegmenter.createFromOptions(files, {
+        baseOptions: { modelAssetPath: segmenterModel },
+        runningMode: 'IMAGE',
+        outputConfidenceMasks: true
+      });
+    })().catch(error => {
+      segmenterPromise = null;
+      throw error;
+    });
+    return segmenterPromise;
+  }
+
+  function makeFrame() {
+    const frame = document.createElement('canvas');
+    frame.width = canvas.width;
+    frame.height = canvas.height;
+    return frame;
+  }
+
+  function snapshotCamera() {
+    const snapshot = makeFrame();
+    const cameraContext = snapshot.getContext('2d');
+    cameraContext.translate(snapshot.width, 0);
+    cameraContext.scale(-1, 1);
+    drawCover(cameraContext, video, video.videoWidth, video.videoHeight);
+    return snapshot;
+  }
+
+  function cutOutSubject(segmenter, source) {
+    const cutout = makeFrame();
+    const cutoutContext = cutout.getContext('2d');
+    drawCover(cutoutContext, source, source.width, source.height);
+    // Run inference at half the output size and retain the full-resolution photo.
+    const input = document.createElement('canvas');
+    input.width = canvas.width / 2;
+    input.height = canvas.height / 2;
+    input.getContext('2d').drawImage(cutout, 0, 0, input.width, input.height);
+    let hasSubject = false;
+    segmenter.segment(input, result => {
+      // Class 0 is background. Its inverse combines hair, skin, clothes and accessories.
+      const mask = result.confidenceMasks?.[0];
+      if (!mask) return;
+      const background = mask.getAsFloat32Array();
+      const matte = document.createElement('canvas');
+      matte.width = mask.width;
+      matte.height = mask.height;
+      const matteContext = matte.getContext('2d');
+      const pixels = matteContext.createImageData(mask.width, mask.height);
+      let subjectPixels = 0;
+      for (let i = 0; i < background.length; i++) {
+        const person = 1 - background[i];
+        if (person > .65) subjectPixels++;
+        const edge = clamp((person - .22) / .62, 0, 1);
+        pixels.data[i * 4 + 3] = 255 * edge * edge * (3 - 2 * edge);
+      }
+      hasSubject = subjectPixels > background.length * .01;
+      matteContext.putImageData(pixels, 0, 0);
+      cutoutContext.globalCompositeOperation = 'destination-in';
+      cutoutContext.drawImage(matte, 0, 0, cutout.width, cutout.height);
+    });
+    return hasSubject ? cutout : null;
+  }
+
+  function updateLiveBackground(time) {
+    if (!liveSegmenter || backgroundChoice === 'original' || video.readyState < 2 ||
+        video.currentTime === lastSegmentFrame || time - lastSegmentation < 130) return;
+    lastSegmentation = time;
+    lastSegmentFrame = video.currentTime;
+    try {
+      const frame = snapshotCamera();
+      const cutout = cutOutSubject(liveSegmenter, frame);
+      liveCutout = cutout;
+      liveFrame = cutout ? frame : null;
+      setBackgroundStatus(cutout ? '' : 'Step into the frame to use the selected backdrop.');
+    } catch {
+      liveSegmenter = liveCutout = liveFrame = null;
+      setBackgroundStatus('Background replacement is unavailable. The original camera view is shown.');
+    }
+  }
+
+  function setBackgroundStatus(message) {
+    const status = byId('background-status');
+    if (status.textContent !== message) status.textContent = message;
+  }
+
+  async function applyBackground() {
+    const request = ++backgroundRequest;
+    byId('save').disabled = false;
+    setBackgroundStatus('');
+    if (backgroundChoice === 'original') {
+      liveCutout = liveFrame = null;
+      return;
+    }
+    if (stream) {
+      if (liveSegmenter) return;
+      setBackgroundStatus('Loading background replacement…');
+      try {
+        const instance = await loadSegmenter();
+        if (request !== backgroundRequest || !stream) return;
+        liveSegmenter = instance;
+        setBackgroundStatus('Preparing the live backdrop…');
+      } catch {
+        if (request === backgroundRequest) setBackgroundStatus('Background replacement could not load. The original camera view is shown.');
+      }
+      return;
+    }
+    if (!photo || foreground) return;
+    byId('save').disabled = true;
+    setBackgroundStatus('Preparing your photo background…');
+    try {
+      const source = photo;
+      foregroundPromise ??= loadSegmenter().then(segmenter => cutOutSubject(segmenter, source));
+      const cutout = await foregroundPromise;
+      if (request !== backgroundRequest) return;
+      foreground = cutout;
+      if (!cutout) {
+        setBackgroundStatus('No clear subject was detected. Your original background is shown.');
+      } else {
+        setBackgroundStatus('');
+      }
+    } catch {
+      if (request !== backgroundRequest) return;
+      foregroundPromise = null;
+      setBackgroundStatus('Background replacement could not load. Your original background is shown.');
+    } finally {
+      if (request === backgroundRequest) byId('save').disabled = false;
+    }
+  }
+
+  function setTrackingStatus(status, message) {
+    if (trackingStatus === status) return;
+    trackingStatus = status;
+    updateControls();
+    setHint(message);
+  }
+
+  function projectCameraPoint(point, sourceWidth, sourceHeight) {
+    const crop = coverRect(sourceWidth, sourceHeight);
+    return {
+      x: canvas.width - (crop.x + point.x * crop.width),
+      y: crop.y + point.y * crop.height
+    };
+  }
+
+  function mapFace(landmarks, sourceWidth, sourceHeight) {
+    const project = index => projectCameraPoint(landmarks[index], sourceWidth, sourceHeight);
+    const center = project(168);
+    const left = project(454);
+    const right = project(234);
+    const dx = right.x - left.x;
+    const dy = right.y - left.y;
+    return {
+      ...center,
+      scale: Math.min(1.55, Math.max(.58, Math.hypot(dx, dy) / 325)),
+      roll: Math.atan2(dy, dx)
+    };
+  }
+
+  function updateTracking(time) {
+    if (!tracker || video.readyState < 2 || video.currentTime === lastVideoTime || time - lastDetection < 42) return;
+    lastVideoTime = video.currentTime;
+    lastDetection = time;
+    let landmarks;
+    try {
+      landmarks = tracker.detectForVideo(video, time).faceLandmarks[0];
+    } catch {
+      tracker = null;
+      liveAnchor = null;
+      setTrackingStatus('fallback', 'Face tracking is unavailable. You can still capture with the standard filter.');
+      return;
+    }
+    if (!landmarks) {
+      liveAnchor = null;
+      setTrackingStatus('searching', 'Move your face into the guide to bring out the characters.');
+      return;
+    }
+    const pose = mapFace(landmarks, video.videoWidth, video.videoHeight);
+    if (liveAnchor) {
+      for (const key of ['x', 'y', 'scale', 'roll']) {
+        pose[key] = liveAnchor[key] + (pose[key] - liveAnchor[key]) * .45;
+      }
+    }
+    liveAnchor = pose;
+    setTrackingStatus('tracking', 'Move your index finger into a character to bump it. Press Capture when you’re ready.');
+  }
+
+  function showFingertip(point) {
+    const marker = byId('fingertip');
+    marker.hidden = !point;
+    if (!point) return;
+    marker.style.left = `${point.x / 8}%`;
+    marker.style.top = `${point.y / 10}%`;
+  }
+
+  function collideWithFinger(point, previous) {
+    const dx = point.x - previous.x;
+    const dy = point.y - previous.y;
+    const travel = dx * dx + dy * dy;
+    for (const body of motion) {
+      if (!body.placement) continue;
+      const { x, y, size } = body.placement;
+      const fraction = travel ? clamp(((x - previous.x) * dx + (y - previous.y) * dy) / travel, 0, 1) : 0;
+      const nearestX = previous.x + dx * fraction;
+      const nearestY = previous.y + dy * fraction;
+      const radius = size * .52 + 12;
+      if (!body.touching && Math.hypot(x - nearestX, y - nearestY) <= radius) {
+        const angle = Math.atan2(y - point.y, x - point.x);
+        bump(body, dx * 13 + Math.cos(angle) * 230, dy * 13 + Math.sin(angle) * 230);
+      }
+      body.touching = Math.hypot(x - point.x, y - point.y) <= radius;
+    }
+  }
+
+  function updateHands(time) {
+    if (!handTracker || video.readyState < 2 || video.currentTime === lastHandFrame || time - lastHandTime < 50) return;
+    lastHandTime = time;
+    lastHandFrame = video.currentTime;
+    let tip;
+    try {
+      tip = handTracker.detectForVideo(video, time).landmarks[0]?.[8];
+    } catch {
+      handTracker = null;
+    }
+    const point = tip && projectCameraPoint(tip, video.videoWidth, video.videoHeight);
+    if (point && (liveAnchor || trackingStatus === 'fallback')) {
+      collideWithFinger(point, fingertip || point);
+    } else {
+      motion.forEach(body => { body.touching = false; });
+    }
+    fingertip = point || null;
+    showFingertip(fingertip);
+  }
+
+  function animate(time) {
+    if (stream) {
+      updateTracking(time);
+      updateHands(time);
+      updateLiveBackground(time);
+    }
+    moveCharacters(Math.min(.032, (time - lastAnimation) / 1000));
+    lastAnimation = time;
+    render(time);
+    requestAnimationFrame(animate);
+  }
+
+  async function imageFromFile(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return image;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  function showPhoto(source, pose = defaultAnchor) {
+    photo = source;
+    stickerOverlay = null;
+    foreground = null;
+    foregroundPromise = null;
+    applyBackground();
+    anchor = { ...pose };
+    updateControls();
+    setHint('Tap the photo to move the characters, or download the composition.');
+  }
+
+  function stopCamera() {
+    cameraRequest++;
+    backgroundRequest++;
+    tracker = handTracker = null;
+    liveSegmenter = liveCutout = liveFrame = null;
+    lastSegmentation = lastHandTime = -Infinity;
+    lastSegmentFrame = lastHandFrame = -1;
+    fingertip = null;
+    showFingertip(null);
+    motion.forEach(body => Object.assign(body, { x: 0, y: 0, vx: 0, vy: 0, touching: false, placement: null }));
+    trackingStatus = '';
+    liveAnchor = null;
+    lastVideoTime = -1;
+    lastDetection = -Infinity;
+    stream?.getTracks().forEach(track => track.stop());
+    stream = null;
+    video.srcObject = null;
+    byId('open-camera').disabled = false;
+    updateControls();
+  }
+
+  byId('open-camera').onclick = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      byId('camera-file').click();
+      return;
+    }
+    byId('open-camera').disabled = true;
+    const request = ++cameraRequest;
+    try {
+      const camera = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } },
+        audio: false
+      });
+      if (request !== cameraRequest) {
+        camera.getTracks().forEach(track => track.stop());
+        return;
+      }
+      stream = camera;
+      video.srcObject = camera;
+      byId('open-camera').disabled = false;
+      setTrackingStatus('loading', 'Loading live face tracking… You can capture a photo while it loads.');
+      await video.play();
+      if (request !== cameraRequest) return;
+      applyBackground();
+      loadHandTracker().then(instance => {
+        if (request === cameraRequest) handTracker = instance;
+      }).catch(() => {});
+      loadLandmarker().then(instance => {
+        if (request !== cameraRequest) return;
+        tracker = instance;
+        setTrackingStatus('searching', 'Move your face into the guide to bring out the characters.');
+      }).catch(() => {
+        if (request !== cameraRequest) return;
+        setTrackingStatus('fallback', 'Face tracking could not load. You can still capture with the standard filter.');
+      });
+    } catch {
+      if (request !== cameraRequest) return;
+      stopCamera();
+      setHint('Could not open the camera. Use Upload a photo to choose a selfie.');
+    }
+  };
+
+  function capturePhoto() {
+    if (!stream || video.readyState < 2 || !video.videoWidth) return;
+    const snapshot = liveFrame || snapshotCamera();
+    const capturedForeground = liveCutout;
+    // Use the current animation timestamp and spring state to freeze every sticker.
+    const overlay = makeFrame();
+    render(lastAnimation, overlay.getContext('2d'));
+    stopCamera();
+    photo = snapshot;
+    foreground = capturedForeground;
+    foregroundPromise = null;
+    stickerOverlay = overlay;
+    setBackgroundStatus(backgroundChoice !== 'original' && !capturedForeground
+      ? 'Captured with the original background. Choose a backdrop to apply it to the photo.'
+      : '');
+    updateControls();
+    render(lastAnimation);
+    setHint('Photo captured. Download the AR photo or the original.');
+    byId('save').focus();
+  }
+
+  byId('capture').onclick = capturePhoto;
+
+  byId('cancel').onclick = () => {
+    stopCamera();
+    applyBackground();
+    setHint(photo ? 'Your photo is ready to download.' : defaultHint);
+  };
+  window.addEventListener('pagehide', stopCamera);
+
+  byId('upload').onclick = () => byId('photo-file').click();
+  for (const id of ['photo-file', 'camera-file']) {
+    byId(id).onchange = async event => {
+      const [file] = event.target.files;
+      event.target.value = '';
+      if (!file) return;
+      try {
+        showPhoto(await imageFromFile(file));
+      } catch {
+        setHint('Could not open that photo. Choose a JPG or PNG.');
+      }
+    };
+  }
+
+  canvas.onclick = event => {
+    if (stream || !photo || stickerOverlay) return;
+    const bounds = canvas.getBoundingClientRect();
+    anchor = {
+      ...anchor,
+      x: (event.clientX - bounds.left) / bounds.width * canvas.width,
+      y: (event.clientY - bounds.top) / bounds.height * canvas.height
+    };
+    setHint('Your friends moved closer.');
+  };
+
+  friendButtons.forEach((button, index) => {
+    button.onclick = () => bump(motion[index], index % 2 ? 460 : -460, -660);
+  });
+
+  byId('reset').onclick = () => {
+    showPhoto(null);
+    setHint(defaultHint);
+  };
+
+  function downloadPNG(source, filename) {
+    const link = document.createElement('a');
+    link.href = source.toDataURL('image/png');
+    link.download = filename;
+    link.click();
+  }
+
+  byId('save').onclick = () => {
+    render(lastAnimation);
+    downloadPNG(canvas, 'selfie-friends.png');
+  };
+
+  byId('save-photo').onclick = () => {
+    if (!photo) return;
+    if (photo instanceof HTMLCanvasElement) {
+      downloadPNG(photo, 'selfie-original.png');
+      return;
+    }
+    const original = document.createElement('canvas');
+    original.width = photo.width;
+    original.height = photo.height;
+    original.getContext('2d').drawImage(photo, 0, 0);
+    downloadPNG(original, 'selfie-original.png');
+  };
+
+  byId('background').onchange = event => {
+    backgroundChoice = event.target.value;
+    applyBackground();
+  };
+
+  byId('upload-background').onclick = () => byId('background-file').click();
+  let brandUpload = 0;
+  byId('background-file').onchange = async event => {
+    const [file] = event.target.files;
+    event.target.value = '';
+    if (!file) return;
+    const upload = ++brandUpload;
+    try {
+      const image = await imageFromFile(file);
+      if (upload !== brandUpload) return;
+      brandBackground = image;
+      const select = byId('background');
+      select.querySelector('option[value="brand"]').disabled = false;
+      select.value = 'brand';
+      backgroundChoice = 'brand';
+      applyBackground();
+    } catch {
+      if (upload !== brandUpload) return;
+      setBackgroundStatus('Could not open that image. Choose a PNG, JPG, or WebP.');
+    }
+  };
+
+  document.querySelectorAll('[data-asset]').forEach(button => {
+    button.onclick = () => {
+      assetIndex = Number(button.dataset.asset);
+      byId('asset-file').click();
+    };
+  });
+
+  byId('asset-file').onchange = async event => {
+    const [file] = event.target.files;
+    event.target.value = '';
+    if (!file) return;
+    const friend = friends[assetIndex];
+    try {
+      const signature = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+      const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
+      if (!pngSignature.every((byte, index) => byte === signature[index])) {
+        setHint('Choose a PNG file for your character.');
+        return;
+      }
+      friend.image = await imageFromFile(file);
+      setHint(`${friend.name} is wearing a new look.`);
+    } catch {
+      setHint('Could not open that PNG. Choose another file.');
+    }
+  };
+
+  updateControls();
+  setHint(defaultHint);
+  requestAnimationFrame(animate);
+</script>
+</body>
+</html>
